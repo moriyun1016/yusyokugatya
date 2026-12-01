@@ -1,4 +1,4 @@
-# YoruMesi Gacha
+# Yusyoku Gatya
 
 夕食の献立をガチャで決めるWebアプリ。
 
