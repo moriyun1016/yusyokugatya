@@ -1,56 +1,84 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-// 料理データ
-const mainDishes = [
-  "鶏の照り焼き",
-  "ハンバーグ",
-  "生姜焼き",
-  "鮭の塩焼き",
-  "肉じゃが",
-];
+type Category = "main" | "side" | "soup";
 
-const sideDishes = [
-  "ほうれん草のおひたし",
-  "ポテトサラダ",
-  "きんぴらごぼう",
-  "冷奴",
-  "卵焼き",
-];
-
-const soups = [
-  "豆腐とわかめの味噌汁",
-  "豚汁",
-  "玉ねぎの味噌汁",
-  "わかめスープ",
-  "コンソメスープ",
-];
+type Dish = {
+  id: number;
+  name: string;
+  category: Category;
+  recipeUrl: string | null;
+};
 
 // ガチャの抽選処理
-function useReel(dishes: string[]) {
+function useReel(dishes: Dish[]) {
   const [index, setIndex] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
 
   useEffect(() => {
-    if (!isSpinning) return;
+    if (!isSpinning || dishes.length === 0) return;
 
     const timer = window.setInterval(() => {
       setIndex(Math.floor(Math.random() * dishes.length));
     }, 100);
 
     return () => window.clearInterval(timer);
-  }, [isSpinning, dishes]);
+  }, [isSpinning, dishes.length]);
+
+  const result = dishes[index] ?? null;
 
   return {
-    result: dishes[index],
+    result,
     isSpinning,
     setIsSpinning,
   };
 }
 
 export default function Home() {
+  const [dishes, setDishes] = useState<Dish[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // APIから料理データを取得
+  useEffect(() => {
+    const fetchDishes = async () => {
+      try {
+        const response = await fetch("/api/dishes");
+
+        if (!response.ok) {
+          throw new Error("料理データの取得に失敗しました");
+        }
+
+        const data = await response.json();
+        setDishes(data.dishes);
+      } catch (err) {
+        setError("料理データを読み込めませんでした");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDishes();
+  }, []);
+
+  // カテゴリごとに料理を分類
+  const mainDishes = useMemo(
+    () => dishes.filter((dish) => dish.category === "main"),
+    [dishes]
+  );
+
+  const sideDishes = useMemo(
+    () => dishes.filter((dish) => dish.category === "side"),
+    [dishes]
+  );
+
+  const soups = useMemo(
+    () => dishes.filter((dish) => dish.category === "soup"),
+    [dishes]
+  );
+
   const main = useReel(mainDishes);
   const side = useReel(sideDishes);
   const soup = useReel(soups);
@@ -96,9 +124,28 @@ export default function Home() {
     },
   ];
 
+  // 読み込み中
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#faf8f1]">
+        <p className="text-lg font-bold text-[#81946b]">
+          料理を読み込んでいます... 🍳
+        </p>
+      </main>
+    );
+  }
+
+  // エラー
+  if (error) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#faf8f1]">
+        <p className="font-bold text-red-500">{error}</p>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#faf8f1] px-5 py-10 text-[#3d4538]">
-
       <div className="mx-auto max-w-4xl">
 
         {/* ヘッダー */}
@@ -119,7 +166,6 @@ export default function Home() {
 
         {/* ガチャエリア */}
         <section className="grid gap-5 md:grid-cols-3">
-
           {slots.map((slot) => (
             <div
               key={slot.title}
@@ -142,7 +188,7 @@ export default function Home() {
                     slot.reel.isSpinning ? "animate-pulse" : ""
                   }`}
                 >
-                  {slot.reel.result}
+                  {slot.reel.result?.name ?? "料理がありません"}
                 </p>
               </div>
 
@@ -151,7 +197,8 @@ export default function Home() {
                 onClick={() =>
                   slot.reel.setIsSpinning(!slot.reel.isSpinning)
                 }
-                className={`mt-5 w-full rounded-xl py-3 font-bold text-white transition hover:opacity-80 active:scale-95 ${
+                disabled={slot.reel.result === null}
+                className={`mt-5 w-full rounded-xl py-3 font-bold text-white transition hover:opacity-80 active:scale-95 disabled:opacity-50 ${
                   slot.reel.isSpinning
                     ? "bg-[#d77d61]"
                     : "bg-[#81946b]"
@@ -167,18 +214,15 @@ export default function Home() {
               </p>
             </div>
           ))}
-
         </section>
 
         {/* 全体操作 */}
         <section className="mt-9 rounded-3xl bg-white p-6 shadow-sm">
-
           <h2 className="mb-5 text-center text-lg font-bold">
             🎰 今日の献立を決めよう！
           </h2>
 
           <div className="grid gap-3 sm:grid-cols-2">
-
             <button
               onClick={spinAll}
               className="rounded-2xl bg-[#81946b] px-6 py-4 font-bold text-white transition hover:bg-[#6d8059] active:scale-95"
@@ -192,20 +236,16 @@ export default function Home() {
             >
               ✋ 全部ストップ！
             </button>
-
           </div>
-
         </section>
 
         {/* 献立結果 */}
         <section className="mt-8 rounded-3xl border border-[#e7e2d4] bg-[#fffefa] p-6 shadow-sm">
-
           <h2 className="mb-5 text-center text-xl font-bold">
             ✨ 今日の夕食メニュー
           </h2>
 
           <div className="space-y-4">
-
             {slots.map((slot) => (
               <div
                 key={slot.title}
@@ -216,24 +256,21 @@ export default function Home() {
                 </span>
 
                 <span className="font-bold">
-                  {slot.reel.result}
+                  {slot.reel.result?.name ?? "未選択"}
                 </span>
               </div>
             ))}
-
           </div>
 
           <p className="mt-6 text-center text-sm text-[#8b9b75]">
             今日もおいしい夕食になりますように！
           </p>
-
         </section>
 
         {/* フッター */}
         <footer className="mt-12 text-center text-xs text-gray-400">
           © 2026 YoruMesi
         </footer>
-
       </div>
     </main>
   );
