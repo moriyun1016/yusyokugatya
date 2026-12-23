@@ -19,15 +19,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - name: 依存関係をインストール
+        working-directory: ./app
         run: npm ci
 
       - name: ESLint
+        working-directory: ./app
         run: npm run lint
 
       - name: Jest
+        working-directory: ./app
         run: npm test -- --runInBand
 
       - name: ビルド
+        working-directory: ./app
         run: npm run build
