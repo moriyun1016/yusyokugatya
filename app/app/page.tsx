@@ -53,7 +53,7 @@ export default function Home() {
 
         const data = await response.json();
         setDishes(data.dishes);
-      } catch (err) {
+      } catch {
         setError("料理データを読み込めませんでした");
       } finally {
         setLoading(false);
@@ -151,7 +151,7 @@ export default function Home() {
         {/* ヘッダー */}
         <header className="mb-12 text-center">
           <p className="mb-3 text-sm font-bold tracking-[0.3em] text-[#8b9b75]">
-            TODAY'S DINNER
+            TODAY&apos;S DINNER
           </p>
 
           <h1 className="text-4xl font-black tracking-wider sm:text-5xl">
